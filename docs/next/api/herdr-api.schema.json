@@ -1759,6 +1759,51 @@
           ],
           "type": "object"
         },
+        "DispatchCancelParams": {
+          "properties": {
+            "dispatch_id": {
+              "description": "Dispatch ID such as `d3`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "dispatch_id"
+          ],
+          "type": "object"
+        },
+        "DispatchListParams": {
+          "properties": {
+            "all": {
+              "description": "Include recently delivered, cancelled, expired, and failed dispatches.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "DispatchSendParams": {
+          "properties": {
+            "origin": {
+              "description": "Pane ID of the sender. A dispatch to the sender's own pane is rejected.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "description": "Agent name or pane ID that receives the prompt.",
+              "type": "string"
+            },
+            "text": {
+              "description": "Plain text. Newlines and tabs are kept; any other control character is rejected.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "text"
+          ],
+          "type": "object"
+        },
         "EmptyParams": {
           "type": "object"
         },
@@ -6312,6 +6357,54 @@
             "params"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "dispatch.send",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/DispatchSendParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "dispatch.list",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/DispatchListParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "dispatch.cancel",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/DispatchCancelParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
         }
       ],
       "properties": {
@@ -6791,6 +6884,118 @@
             "failed"
           ],
           "type": "string"
+        },
+        "DispatchInfo": {
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "agent_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dispatch_id": {
+              "type": "string"
+            },
+            "expires_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "origin": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane_id": {
+              "description": "The pane currently hosting the target terminal, when it still exists.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "queue_position": {
+              "description": "One-based position among prompts waiting for the same terminal.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "$ref": "#/schemas/success_response/$defs/DispatchStatus"
+            },
+            "target": {
+              "description": "The target as the sender wrote it.",
+              "type": "string"
+            },
+            "terminal_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "updated_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dispatch_id",
+            "status",
+            "target",
+            "terminal_id",
+            "agent",
+            "text",
+            "created_unix_ms",
+            "updated_unix_ms"
+          ],
+          "type": "object"
+        },
+        "DispatchStatus": {
+          "oneOf": [
+            {
+              "enum": [
+                "cancelled",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "queued",
+              "description": "Waiting for the agent to become ready.",
+              "type": "string"
+            },
+            {
+              "const": "delivered",
+              "description": "Submitted to the agent terminal as text followed by Enter.",
+              "type": "string"
+            },
+            {
+              "const": "expired",
+              "description": "Not delivered before the queue time limit.",
+              "type": "string"
+            }
+          ]
         },
         "EventData": {
           "oneOf": [
@@ -10406,6 +10611,57 @@
             },
             {
               "properties": {
+                "dispatch": {
+                  "$ref": "#/schemas/success_response/$defs/DispatchInfo"
+                },
+                "type": {
+                  "const": "dispatch_sent",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "dispatch"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "dispatches": {
+                  "items": {
+                    "$ref": "#/schemas/success_response/$defs/DispatchInfo"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "const": "dispatch_list",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "dispatches"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "dispatch": {
+                  "$ref": "#/schemas/success_response/$defs/DispatchInfo"
+                },
+                "type": {
+                  "const": "dispatch_cancelled",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "dispatch"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
                 "type": {
                   "const": "ok",
                   "type": "string"
@@ -10422,6 +10678,11 @@
           "properties": {
             "detached_server_daemon": {
               "default": false,
+              "type": "boolean"
+            },
+            "dispatch": {
+              "default": false,
+              "description": "Supports queued prompt delivery through `dispatch.send`, `dispatch.list`, and `dispatch.cancel`.",
               "type": "boolean"
             },
             "endpoint_protocol_generation": {

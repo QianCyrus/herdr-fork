@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 mod agent_view;
 mod agents;
+mod dispatch;
 mod env;
 mod integrations;
 mod layouts;
@@ -38,6 +39,10 @@ impl App {
                 segment_index,
                 result,
             } => self.handle_tab_bar_command_finished(generation, segment_index, result),
+            AppEvent::DispatchDeliveryFailed { dispatch_id, error } => {
+                self.handle_dispatch_delivery_failed(dispatch_id, error);
+                false
+            }
             AppEvent::WorktreeReadFinished(result) => {
                 let changes_workspace = matches!(
                     &result.request.method,
@@ -194,6 +199,11 @@ impl App {
 
         if let AppEvent::WorktreeReadFinished(result) = ev {
             self.handle_api_worktree_read_finished(*result);
+            return Vec::new();
+        }
+
+        if let AppEvent::DispatchDeliveryFailed { dispatch_id, error } = ev {
+            self.handle_dispatch_delivery_failed(dispatch_id, error);
             return Vec::new();
         }
 
@@ -738,6 +748,7 @@ impl App {
                 },
             });
         }
+        self.handle_dispatch_state_update(update);
     }
 
     pub(crate) fn sync_toast_deadline(
@@ -1258,6 +1269,11 @@ impl App {
             }
             Method::PluginPaneClose(params) => {
                 return self.handle_plugin_pane_close(request.id, params);
+            }
+            Method::DispatchSend(params) => return self.handle_dispatch_send(request.id, params),
+            Method::DispatchList(params) => return self.handle_dispatch_list(request.id, params),
+            Method::DispatchCancel(params) => {
+                return self.handle_dispatch_cancel(request.id, params);
             }
             _ => {
                 return responses::encode_error(

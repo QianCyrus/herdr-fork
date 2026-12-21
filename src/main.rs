@@ -22,6 +22,7 @@ mod client;
 mod config;
 mod copy_mode;
 mod detect;
+mod dispatch;
 mod events;
 use ghostty_vt as ghostty;
 mod handoff_runtime;
@@ -627,6 +628,7 @@ fn main() -> io::Result<()> {
         println!("       herdr tab <subcommand> ...");
         println!("       herdr notification <subcommand> ...");
         println!("       herdr agent <subcommand> ...");
+        println!("       herdr dispatch <subcommand> ...");
         println!("       herdr pane <subcommand> ...");
         println!("       herdr session <subcommand> ...");
         println!("       herdr integration <subcommand> ...");
@@ -681,6 +683,10 @@ fn main() -> io::Result<()> {
             (
                 "herdr agent <subcommand>",
                 "Agent/terminal helpers over the socket API",
+            ),
+            (
+                "herdr dispatch <subcommand>",
+                "Deliver prompts to agents without interrupting them",
             ),
             (
                 "herdr pane <subcommand>",

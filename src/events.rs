@@ -217,4 +217,6 @@ pub enum AppEvent {
     WorktreeRemoveFinished(Box<WorktreeRemoveResult>),
     /// Background worktree discovery completed for an API list/open request.
     WorktreeReadFinished(Box<WorktreeReadResult>),
+    /// A dispatched prompt was handed to its terminal, but writing it failed.
+    DispatchDeliveryFailed { dispatch_id: u64, error: String },
 }

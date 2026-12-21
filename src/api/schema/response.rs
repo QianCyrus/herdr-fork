@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::agents::AgentInfo;
 use super::common::{ClientWindowTitleReason, NotificationShowReason};
+use super::dispatch::DispatchInfo;
 use super::events::EventEnvelope;
 use super::integrations::{
     IntegrationInstallResult, IntegrationTarget, IntegrationUninstallResult,
@@ -276,6 +277,15 @@ pub enum ResponseResult {
     ClientShellSurfaceSet {
         active: bool,
         projection_revision: u64,
+    },
+    DispatchSent {
+        dispatch: DispatchInfo,
+    },
+    DispatchList {
+        dispatches: Vec<DispatchInfo>,
+    },
+    DispatchCancelled {
+        dispatch: DispatchInfo,
     },
     Ok {},
 }

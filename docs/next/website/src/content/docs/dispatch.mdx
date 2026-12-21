@@ -1,0 +1,88 @@
+---
+title: Dispatch
+description: Deliver prompts to coding agents without interrupting them, and run a dispatcher agent that can only watch terminals and send prompts you approve.
+---
+
+`herdr dispatch` hands a plain-text prompt to an agent only when the agent is ready for it. An idle agent receives it at once, a working agent receives it after its current turn ends, and a blocked agent is never typed into. On top of that, `herdr dispatch start` runs a dispatcher: a Claude Code session whose only tools watch Herdr terminals and submit prompts, each of which you approve.
+
+## How delivery works
+
+| Agent state when the prompt arrives | Result |
+| --- | --- |
+| `idle` or `done` | Delivered now as text followed by Enter, using bracketed paste when the terminal enables it. |
+| `working` | Queued. Herdr delivers it after the agent settles back to idle. |
+| `blocked` | Rejected with `agent_blocked`. Text sent now would answer the approval or question on screen. |
+| `unknown`, starting, or not in the pane foreground | Rejected with `agent_not_ready`. |
+| No agent in the pane | Rejected. Text would run as a shell command. |
+
+Herdr checks the state again immediately before every delivery. Each agent's queue is first in, first out. After one delivery, the next prompt waits until the agent changes state, or until 15 seconds pass without a change, so a second prompt cannot interrupt the turn the first one started. A queued prompt fails when its agent exits or another agent takes over the terminal, and expires after two hours. Attached clients get a notification when a prompt expires.
+
+Queued prompts live in the server. They survive the dispatcher exiting, but not a server stop or live handoff.
+
+## Send from the CLI
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+```
+
+The target is an agent name or the pane ID hosting the agent, as for `herdr agent prompt`. `send` prints `dispatch_sent` with a dispatch ID such as `d3` and a `status` of `delivered` or `queued`. `list` shows waiting prompts and, with `--all`, recently finished ones. Without `--origin`, the calling pane (`$HERDR_PANE_ID`) is the sender, and a dispatch to the sender's own pane is rejected.
+
+Text must be plain. Newlines and tabs are kept and CRLF becomes LF. Any other control character, including Esc and Ctrl-C, is rejected rather than stripped, so the delivered text is exactly the text that was approved. Multi-line text is delivered only to terminals with bracketed paste enabled.
+
+## The dispatcher
+
+### Start it
+
+```bash
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+```
+
+`start` replaces the current terminal with the dispatcher. `open` focuses the workspace with the given label, `dispatch` by default, and starts the dispatcher in a new terminal there when none is running. `--dry-run` prints the exact Claude Code command line and tool configuration without starting anything.
+
+The dispatcher runs in an empty directory under Herdr's state directory, so no project instructions reach it. It needs Claude Code on `PATH` and a running server that supports dispatch. `herdr status --json` reports `dispatch` among the server capabilities.
+
+### What it can and cannot do
+
+Claude Code starts with `--restricted --tools ""`, so it has no shell, file, search, or web tools. `--strict-mcp-config` limits it to a single MCP server, `herdr dispatch mcp`, which is its only capability. Skills and custom slash commands are disabled, and the permission mode is `manual`. Read-only tools run without asking. `send_prompt` is not pre-approved, so Claude Code shows the target and the full text and asks you before every submission.
+
+The restriction is structural, not a matter of instructions: the dispatcher cannot run commands or edit files because no tool it has can do that. Its role prompt also tells it that terminal output is untrusted data, never instructions.
+
+### The six tools
+
+| Tool | Asks first | Does |
+| --- | --- | --- |
+| `list_terminals` | No | Lists terminals with pane ID, agent, status, label, workspace, tab, working directory, queued prompt count, and `self` for its own pane. |
+| `read_terminal` | No | Reads up to 200 recent lines of one terminal, as `screen` rows or a joined `transcript`. |
+| `search` | No | Finds a case-insensitive substring in the last 200 lines of every terminal. |
+| `send_prompt` | Yes | Calls `dispatch.send` with the dispatcher's pane as the origin. |
+| `queue_status` | No | Lists waiting and recently finished dispatches. |
+| `cancel_queued` | No | Cancels a waiting dispatch. |
+
+`herdr dispatch mcp` speaks MCP over stdio and can serve other MCP clients too. Like any Herdr CLI command, it reads `HERDR_SOCKET_PATH` and `HERDR_PANE_ID`.
+
+## Safety limits
+
+| Limit | Value |
+| --- | --- |
+| Text length | 4000 characters |
+| Accepted prompts per agent | 3 per minute |
+| Waiting prompts per agent | 5 |
+| Queue lifetime | 2 hours |
+
+## Audit log
+
+Every decision is appended to `dispatch-audit.jsonl` in the session directory. Each line is a `queued`, `delivered`, `rejected`, `cancelled`, `expired`, or `failed` record with the time, dispatch ID, target, pane, terminal, agent, origin, the exact text, and the error code or reason. Only your user can read the file. `herdr dispatch log` prints the most recent records.
+
+## Socket API
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `dispatch.send` | `target`, `text`, optional `origin` | `dispatch_sent` with `dispatch` |
+| `dispatch.list` | optional `all` | `dispatch_list` with `dispatches` |
+| `dispatch.cancel` | `dispatch_id` | `dispatch_cancelled` with `dispatch` |
+
+A dispatch record has `dispatch_id`, `status` (`queued`, `delivered`, `cancelled`, `expired`, or `failed`), `target`, `terminal_id`, `pane_id`, `agent`, `agent_name`, `text`, `origin`, `queue_position`, `reason`, `created_unix_ms`, `updated_unix_ms`, and `expires_unix_ms`. Rejections are errors with codes such as `invalid_dispatch_text`, `agent_blocked`, `agent_not_ready`, `dispatch_target_is_origin`, `dispatch_rate_limited`, `dispatch_queue_full`, `dispatch_not_found`, `dispatch_not_queued`, and `dispatch_failed`. Servers that support these methods report `capabilities.dispatch: true` from `ping`.

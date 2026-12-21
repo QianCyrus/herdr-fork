@@ -1,0 +1,88 @@
+---
+title: 调度
+description: 在不打断编码智能体的前提下投递提示词,并运行一个只能查看终端、只能发送经你确认的提示词的调度员智能体。
+---
+
+`herdr dispatch` 只在智能体准备好接收时才把纯文本提示词交给它。空闲的智能体立即收到,工作中的智能体在当前这一轮结束后收到,等待审批的智能体绝不会被输入任何文字。在此之上,`herdr dispatch start` 运行一个调度员:一个 Claude Code 会话,它仅有的工具只能查看 Herdr 终端和提交提示词,而每次提交都要经过你的确认。
+
+## 投递规则
+
+| 提示词到达时智能体的状态 | 结果 |
+| --- | --- |
+| `idle` 或 `done` | 立即投递:先文本后回车,终端启用括号粘贴时使用括号粘贴。 |
+| `working` | 进入队列。智能体回到空闲后由 Herdr 投递。 |
+| `blocked` | 以 `agent_blocked` 拒绝。此时发送的文字会变成对屏幕上审批或提问的回答。 |
+| `unknown`、正在启动或不在窗格前台 | 以 `agent_not_ready` 拒绝。 |
+| 窗格里没有智能体 | 拒绝。文字会被当作 shell 命令执行。 |
+
+每次投递前 Herdr 都会再检查一次状态。每个智能体的队列先进先出。一次投递之后,下一条提示词要等智能体的状态发生变化,或在 15 秒内没有任何变化,才会继续投递,因此第二条提示词不会打断第一条刚开始的那一轮。智能体退出或终端被另一个智能体接管时,排队中的提示词会失败;排队超过两小时会过期,已连接的客户端会收到过期通知。
+
+排队中的提示词保存在服务端。调度员退出后它们仍然有效,但服务端停止或热交接后会丢失。
+
+## 用命令行发送
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+```
+
+目标是智能体名称或承载该智能体的窗格 ID,与 `herdr agent prompt` 相同。`send` 输出 `dispatch_sent`,其中包含 `d3` 这样的调度 ID,以及值为 `delivered` 或 `queued` 的 `status`。`list` 显示等待中的提示词,加 `--all` 还会显示最近已结束的记录。不传 `--origin` 时,调用所在的窗格(`$HERDR_PANE_ID`)就是发送方,发给发送方自身窗格的调度会被拒绝。
+
+文本必须是纯文本。换行和制表符会保留,CRLF 转为 LF。其他任何控制字符,包括 Esc 和 Ctrl-C,都会被拒绝而不是被删掉,因此投递出去的文字与确认时看到的完全一致。多行文本只会投递给启用了括号粘贴的终端。
+
+## 调度员
+
+### 启动
+
+```bash
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+```
+
+`start` 把当前终端替换为调度员。`open` 聚焦带有指定标签的工作区(默认 `dispatch`),如果其中没有运行调度员,就在那里新开一个终端启动它。`--dry-run` 打印完整的 Claude Code 命令行和工具配置,但不启动任何东西。
+
+调度员在 Herdr 状态目录下的一个空目录中运行,因此不会读到任何项目的说明文件。它需要 `PATH` 上有 Claude Code,并且正在运行的服务端支持调度。`herdr status --json` 的服务端能力中会列出 `dispatch`。
+
+### 能做什么、不能做什么
+
+Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、搜索或联网工具。`--strict-mcp-config` 把它限制为只加载一个 MCP 服务器,即 `herdr dispatch mcp`,这是它唯一的能力。技能和自定义斜杠命令被禁用,权限模式为 `manual`。只读工具无需询问即可运行。`send_prompt` 没有预先放行,所以每次提交前 Claude Code 都会展示目标和完整原文并征求你的同意。
+
+这种限制是结构性的,而不是靠提示词劝说:调度员无法执行命令或修改文件,因为它拥有的工具都做不到。它的角色说明还会告诉它,终端输出是不可信的数据,而不是指令。
+
+### 六个工具
+
+| 工具 | 是否先询问 | 作用 |
+| --- | --- | --- |
+| `list_terminals` | 否 | 列出所有终端:窗格 ID、智能体、状态、标签、工作区、标签页、工作目录、排队提示词数量,以及标记自身窗格的 `self`。 |
+| `read_terminal` | 否 | 读取单个终端最近最多 200 行,形式为 `screen`(渲染行)或 `transcript`(合并折行)。 |
+| `search` | 否 | 在所有终端最近 200 行中查找不区分大小写的子串。 |
+| `send_prompt` | 是 | 以调度员所在窗格为发送方调用 `dispatch.send`。 |
+| `queue_status` | 否 | 列出等待中和最近已结束的调度。 |
+| `cancel_queued` | 否 | 撤回一条等待中的调度。 |
+
+`herdr dispatch mcp` 通过 stdio 提供 MCP 服务,也可以给其他 MCP 客户端使用。和其他 Herdr 命令一样,它读取 `HERDR_SOCKET_PATH` 和 `HERDR_PANE_ID`。
+
+## 安全限制
+
+| 限制 | 值 |
+| --- | --- |
+| 文本长度 | 4000 个字符 |
+| 每个智能体接受的提示词 | 每分钟 3 条 |
+| 每个智能体排队的提示词 | 5 条 |
+| 排队有效期 | 2 小时 |
+
+## 审计日志
+
+每个决定都会追加到会话目录中的 `dispatch-audit.jsonl`。每一行是一条 `queued`、`delivered`、`rejected`、`cancelled`、`expired` 或 `failed` 记录,包含时间、调度 ID、目标、窗格、终端、智能体、发送方、完整原文,以及错误码或原因。只有你的用户可以读取这个文件。`herdr dispatch log` 打印最近的记录。
+
+## Socket API
+
+| 方法 | 参数 | 结果 |
+| --- | --- | --- |
+| `dispatch.send` | `target`、`text`,可选 `origin` | 带 `dispatch` 的 `dispatch_sent` |
+| `dispatch.list` | 可选 `all` | 带 `dispatches` 的 `dispatch_list` |
+| `dispatch.cancel` | `dispatch_id` | 带 `dispatch` 的 `dispatch_cancelled` |
+
+调度记录包含 `dispatch_id`、`status`(`queued`、`delivered`、`cancelled`、`expired` 或 `failed`)、`target`、`terminal_id`、`pane_id`、`agent`、`agent_name`、`text`、`origin`、`queue_position`、`reason`、`created_unix_ms`、`updated_unix_ms` 和 `expires_unix_ms`。拒绝以错误返回,错误码包括 `invalid_dispatch_text`、`agent_blocked`、`agent_not_ready`、`dispatch_target_is_origin`、`dispatch_rate_limited`、`dispatch_queue_full`、`dispatch_not_found`、`dispatch_not_queued` 和 `dispatch_failed`。支持这些方法的服务端在 `ping` 中返回 `capabilities.dispatch: true`。

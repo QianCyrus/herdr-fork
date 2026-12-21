@@ -249,6 +249,21 @@ pub(crate) fn launch_executable() -> std::io::Result<std::path::PathBuf> {
     std::env::current_exe()
 }
 
+/// Runs `command` as this terminal's foreground program and returns its exit code.
+///
+/// Unix replaces the current process, so this returns only when exec fails.
+#[cfg(unix)]
+pub(crate) fn run_foreground_command(command: &mut std::process::Command) -> std::io::Result<i32> {
+    Err(unix_common::exec_command(command))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn run_foreground_command(command: &mut std::process::Command) -> std::io::Result<i32> {
+    // Console Ctrl+C reaches every attached process; the child owns interruption.
+    let _ = ctrlc::set_handler(|| {});
+    Ok(command.status()?.code().unwrap_or(1))
+}
+
 pub(crate) fn detached_custom_command_process(command: &str) -> std::process::Command {
     let mut process = detached_custom_command_process_platform(command);
     configure_background_command(&mut process);
@@ -566,7 +581,9 @@ pub(crate) use unix_common::{
 };
 
 mod client_state;
-pub(crate) use client_state::{create_private_state_file, replace_file, sync_parent_directory};
+pub(crate) use client_state::{
+    create_private_state_file, open_private_append_file, replace_file, sync_parent_directory,
+};
 
 #[cfg(not(unix))]
 pub(crate) fn begin_cli_output() {}

@@ -3365,6 +3365,16 @@ impl HeadlessServer {
             changed = true;
         }
 
+        if self
+            .app
+            .dispatch_deadline(now)
+            .is_some_and(|deadline| now >= deadline)
+        {
+            for entry in self.app.run_dispatch_tasks(now) {
+                self.notify_dispatch_expired(&entry);
+            }
+        }
+
         changed |= self.app.release_host_appearance_if_ready(now);
         changed |= self.app.handle_tab_bar_status_tasks(now);
 

@@ -347,6 +347,22 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 
 普通终端、服务器、测试、shell 或底层终端控制,请使用 `pane send-text`、`pane send-keys`、`pane run` 和 `terminal attach`。想带回车提交命令时用 `pane run`。
 
+## 调度
+
+投递规则和调度员智能体见[调度](/docs/dispatch/)。
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+herdr dispatch mcp
+```
+
+`dispatch send` 把纯文本立即投递给空闲或已完成的智能体,智能体工作中时放入队列,智能体等待审批、状态未知或不在窗格前台时拒绝。排队的提示词在智能体这一轮结束后投递,两小时后过期。`dispatch start` 在当前终端运行受限的调度员,`dispatch open` 复用或创建调度员的工作区,`dispatch mcp` 通过 MCP stdio 提供调度员的工具。
+
 ## 直接终端附加
 
 ```bash

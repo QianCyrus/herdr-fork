@@ -219,6 +219,32 @@ impl HeadlessServer {
         self.send_notify_to_foreground_client(kind, title, body.map(str::to_string))
     }
 
+    /// Tells attached clients that a queued prompt was dropped undelivered.
+    pub(super) fn notify_dispatch_expired(&mut self, entry: &crate::dispatch::DispatchEntry) {
+        let Some(body) = sanitize_notification_text(
+            &format!(
+                "Not delivered to {} within 2 hours: {}",
+                entry.target, entry.text
+            ),
+            240,
+        ) else {
+            return;
+        };
+        self.send_to_client_shells(ServerMessage::SemanticNotification(
+            protocol::SemanticNotification {
+                kind: protocol::SemanticNotificationKind::Custom,
+                title: format!("Dispatch {} expired", entry.public_id()),
+                body: Some(body),
+                sound: None,
+                agent: None,
+                workspace_id: None,
+                tab_id: None,
+                pane_id: None,
+                position: None,
+            },
+        ));
+    }
+
     pub(super) fn handle_notification_show_api(
         &mut self,
         id: String,

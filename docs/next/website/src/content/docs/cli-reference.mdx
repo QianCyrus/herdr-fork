@@ -368,6 +368,22 @@ A successful start returns only after the expected agent owns the same terminal 
 
 Use `pane send-text`, `pane send-keys`, `pane run`, and `terminal attach` for ordinary terminals, servers, tests, shells, or low-level terminal control. Use `pane run` when you want to submit a command with Enter.
 
+## Dispatch
+
+For delivery rules and the dispatcher agent, see [Dispatch](/docs/dispatch/).
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+herdr dispatch mcp
+```
+
+`dispatch send` delivers plain text to an idle or done agent at once, queues it while the agent is working, and rejects it when the agent is blocked, unknown, or not in the pane foreground. Queued prompts are delivered after the agent's turn settles and expire after two hours. `dispatch start` runs the restricted dispatcher in the current terminal, `dispatch open` reuses or creates its workspace, and `dispatch mcp` serves the dispatcher's tools over MCP stdio.
+
 ## Direct terminal attach
 
 ```bash

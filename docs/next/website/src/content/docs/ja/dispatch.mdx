@@ -1,0 +1,88 @@
+---
+title: ディスパッチ
+description: コーディングエージェントを中断せずにプロンプトを届け、ターミナルを見ることと承認したプロンプトを送ることしかできないディスパッチャーエージェントを動かします。
+---
+
+`herdr dispatch` は、エージェントが受け取れる状態のときだけプレーンテキストのプロンプトを渡します。アイドル状態のエージェントにはすぐ届き、作業中のエージェントには現在のターンが終わってから届き、承認待ちのエージェントには何も入力しません。さらに `herdr dispatch start` はディスパッチャーを起動します。これは Herdr のターミナルを見ることとプロンプトを送ることしかできない Claude Code セッションで、送信は毎回あなたの承認を経ます。
+
+## 配信の仕組み
+
+| プロンプト到着時のエージェントの状態 | 結果 |
+| --- | --- |
+| `idle` または `done` | すぐに配信します。テキストの後に Enter を送り、ターミナルが有効にしていればブラケットペーストを使います。 |
+| `working` | キューに入ります。エージェントがアイドルに戻った後で Herdr が配信します。 |
+| `blocked` | `agent_blocked` で拒否します。今送ったテキストは画面上の承認や質問への回答になってしまいます。 |
+| `unknown`、起動中、またはペインのフォアグラウンドにいない | `agent_not_ready` で拒否します。 |
+| ペインにエージェントがいない | 拒否します。テキストがシェルコマンドとして実行されてしまいます。 |
+
+Herdr は配信の直前に状態をもう一度確認します。各エージェントのキューは先入れ先出しです。1 件配信した後、次のプロンプトはエージェントの状態が変わるまで、または変化がないまま 15 秒が過ぎるまで待つので、2 件目が 1 件目で始まったターンを中断することはありません。キュー内のプロンプトは、エージェントが終了するか別のエージェントがターミナルを引き継ぐと失敗し、2 時間で期限切れになります。期限切れになると、接続中のクライアントに通知が届きます。
+
+キュー内のプロンプトはサーバーにあります。ディスパッチャーが終了しても残りますが、サーバーの停止やライブハンドオフでは失われます。
+
+## CLI から送る
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+```
+
+ターゲットは `herdr agent prompt` と同じく、エージェント名かエージェントのいるペイン ID です。`send` は `d3` のようなディスパッチ ID と、`delivered` または `queued` の `status` を含む `dispatch_sent` を出力します。`list` は待機中のプロンプトを表示し、`--all` を付けると最近終わったものも表示します。`--origin` を省略すると呼び出し元のペイン(`$HERDR_PANE_ID`)が送信元になり、送信元自身のペインへのディスパッチは拒否されます。
+
+テキストはプレーンでなければなりません。改行とタブは保持され、CRLF は LF になります。Esc や Ctrl-C を含むそれ以外の制御文字は削除ではなく拒否されるため、配信されるテキストは承認されたテキストと完全に一致します。複数行のテキストは、ブラケットペーストを有効にしたターミナルにだけ配信します。
+
+## ディスパッチャー
+
+### 起動する
+
+```bash
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+```
+
+`start` は現在のターミナルをディスパッチャーに置き換えます。`open` は指定したラベル(既定は `dispatch`)のワークスペースにフォーカスし、そこでディスパッチャーが動いていなければ新しいターミナルで起動します。`--dry-run` は何も起動せずに、Claude Code のコマンドラインとツール設定をそのまま出力します。
+
+ディスパッチャーは Herdr の状態ディレクトリ内の空ディレクトリで動くので、プロジェクトの指示ファイルは読み込まれません。`PATH` 上の Claude Code と、ディスパッチに対応した稼働中のサーバーが必要です。`herdr status --json` のサーバー機能に `dispatch` が表示されます。
+
+### できること、できないこと
+
+Claude Code は `--restricted --tools ""` で起動するため、シェル、ファイル、検索、Web のツールを持ちません。`--strict-mcp-config` により MCP サーバーは `herdr dispatch mcp` ひとつだけに限られ、これが唯一の能力です。スキルとカスタムスラッシュコマンドは無効で、権限モードは `manual` です。読み取り専用のツールは確認なしで動きます。`send_prompt` は事前承認されていないため、Claude Code は送信のたびにターゲットと全文を表示して確認を求めます。
+
+この制限は指示ではなく構造によるものです。ディスパッチャーがコマンドを実行したりファイルを編集したりできないのは、そのためのツールを持っていないからです。ロールプロンプトでも、ターミナル出力は信頼できないデータであり指示ではないと伝えています。
+
+### 6 つのツール
+
+| ツール | 事前確認 | 内容 |
+| --- | --- | --- |
+| `list_terminals` | なし | ペイン ID、エージェント、状態、ラベル、ワークスペース、タブ、作業ディレクトリ、待機中のプロンプト数、自分のペインを示す `self` を含むターミナル一覧。 |
+| `read_terminal` | なし | 1 つのターミナルの直近最大 200 行を、`screen` の行か結合した `transcript` として読みます。 |
+| `search` | なし | 全ターミナルの直近 200 行から、大文字小文字を区別しない部分文字列を探します。 |
+| `send_prompt` | あり | ディスパッチャーのペインを送信元として `dispatch.send` を呼びます。 |
+| `queue_status` | なし | 待機中と最近終わったディスパッチの一覧。 |
+| `cancel_queued` | なし | 待機中のディスパッチを取り消します。 |
+
+`herdr dispatch mcp` は stdio で MCP を話し、ほかの MCP クライアントにも使えます。他の Herdr CLI コマンドと同じく `HERDR_SOCKET_PATH` と `HERDR_PANE_ID` を読みます。
+
+## 安全上の上限
+
+| 上限 | 値 |
+| --- | --- |
+| テキストの長さ | 4000 文字 |
+| エージェントごとに受け付けるプロンプト | 1 分あたり 3 件 |
+| エージェントごとの待機プロンプト | 5 件 |
+| キューの有効期間 | 2 時間 |
+
+## 監査ログ
+
+すべての判断はセッションディレクトリの `dispatch-audit.jsonl` に追記されます。各行は `queued`、`delivered`、`rejected`、`cancelled`、`expired`、`failed` のいずれかの記録で、時刻、ディスパッチ ID、ターゲット、ペイン、ターミナル、エージェント、送信元、テキスト全文、エラーコードまたは理由を含みます。このファイルはあなたのユーザーだけが読めます。`herdr dispatch log` は最近の記録を出力します。
+
+## ソケット API
+
+| メソッド | パラメーター | 結果 |
+| --- | --- | --- |
+| `dispatch.send` | `target`、`text`、省略可能な `origin` | `dispatch` を含む `dispatch_sent` |
+| `dispatch.list` | 省略可能な `all` | `dispatches` を含む `dispatch_list` |
+| `dispatch.cancel` | `dispatch_id` | `dispatch` を含む `dispatch_cancelled` |
+
+ディスパッチの記録には `dispatch_id`、`status`(`queued`、`delivered`、`cancelled`、`expired`、`failed`)、`target`、`terminal_id`、`pane_id`、`agent`、`agent_name`、`text`、`origin`、`queue_position`、`reason`、`created_unix_ms`、`updated_unix_ms`、`expires_unix_ms` があります。拒否は `invalid_dispatch_text`、`agent_blocked`、`agent_not_ready`、`dispatch_target_is_origin`、`dispatch_rate_limited`、`dispatch_queue_full`、`dispatch_not_found`、`dispatch_not_queued`、`dispatch_failed` などのコードを持つエラーとして返ります。これらのメソッドに対応したサーバーは、`ping` で `capabilities.dispatch: true` を返します。

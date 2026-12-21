@@ -42,6 +42,7 @@ pub(super) fn command() -> Command {
         .subcommand(tab_command())
         .subcommand(notification_command())
         .subcommand(agent_command())
+        .subcommand(dispatch_command())
         .subcommand(pane_command())
         .subcommand(terminal_command())
         .subcommand(session_command())
@@ -214,6 +215,10 @@ fn notification_command() -> Command {
 
 fn agent_command() -> Command {
     super::agent::command()
+}
+
+fn dispatch_command() -> Command {
+    super::dispatch::command()
 }
 
 fn pane_command() -> Command {

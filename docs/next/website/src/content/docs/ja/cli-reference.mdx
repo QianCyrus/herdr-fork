@@ -347,6 +347,22 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 
 通常のターミナル、サーバー、テスト、シェル、低レベルなターミナル制御には `pane send-text`、`pane send-keys`、`pane run`、`terminal attach` を使ってください。Enter 付きでコマンドを送信したいときは `pane run` を使います。
 
+## ディスパッチ
+
+配信ルールとディスパッチャーエージェントについては[ディスパッチ](/docs/dispatch/)を参照してください。
+
+```bash
+herdr dispatch send <target> <text> [--origin PANE_ID]
+herdr dispatch list [--all]
+herdr dispatch cancel <dispatch-id>
+herdr dispatch log [--limit N]
+herdr dispatch start [--model MODEL] [--dry-run]
+herdr dispatch open [--label LABEL] [--model MODEL]
+herdr dispatch mcp
+```
+
+`dispatch send` はアイドルまたは完了状態のエージェントにプレーンテキストをすぐ配信し、作業中ならキューに入れ、承認待ち、状態不明、ペインのフォアグラウンドにいない場合は拒否します。キュー内のプロンプトはエージェントのターンが落ち着いてから配信され、2 時間で期限切れになります。`dispatch start` は現在のターミナルで制限付きディスパッチャーを動かし、`dispatch open` はそのワークスペースを再利用または作成し、`dispatch mcp` はディスパッチャーのツールを MCP stdio で提供します。
+
 ## ダイレクトターミナルアタッチ
 
 ```bash

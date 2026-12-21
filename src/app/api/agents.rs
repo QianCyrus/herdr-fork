@@ -235,36 +235,9 @@ impl App {
             .and_then(|wait| wait.submission_deadline);
         #[cfg(not(windows))]
         let submit_deadline = None;
-        if expected_agent == crate::detect::Agent::GithubCopilot {
-            // Copilot ignores synthetic Enter after focus loss until it receives focus gained.
-            let focus = match crate::ghostty::encode_focus(crate::ghostty::FocusEvent::Gained) {
-                Ok(focus) => focus,
-                Err(err) => {
-                    return Err(encode_error(id, "agent_prompt_failed", err.to_string()));
-                }
-            };
-            if let Err(err) = runtime.try_send_bytes(Bytes::from(focus)) {
-                return Err(encode_error(id, "agent_prompt_failed", err.to_string()));
-            }
-        }
-        let (text, enter) =
-            crate::app::api_helpers::encode_api_submission_parts(runtime, &params.text);
-        #[cfg(windows)]
-        let text = if expected_agent == crate::detect::Agent::Codex {
-            let mut text = text;
-            append_codex_paste_boundary(runtime, &mut text);
-            text
-        } else {
-            text
-        };
-        let completion = runtime
-            .queue_user_input_submission(
-                Bytes::from(text),
-                Bytes::from(enter),
-                AGENT_PROMPT_SUBMIT_DELAY,
-                submit_deadline,
-            )
-            .map_err(|err| encode_error(id.clone(), "agent_prompt_failed", err.to_string()))?;
+        let completion =
+            queue_agent_text_submission(runtime, expected_agent, &params.text, submit_deadline)
+                .map_err(|message| encode_error(id.clone(), "agent_prompt_failed", message))?;
         Ok((id, agent, completion))
     }
 
@@ -432,6 +405,41 @@ struct ValidatedAgentPrompt {
     pane_id: crate::layout::PaneId,
     expected_agent: crate::detect::Agent,
     agent: crate::api::schema::AgentInfo,
+}
+
+/// Queues `text` and then Enter as one ordered submission to an agent terminal,
+/// applying each agent's input quirks. The receiver reports when both are written.
+pub(super) fn queue_agent_text_submission(
+    runtime: &crate::terminal::TerminalRuntime,
+    expected_agent: crate::detect::Agent,
+    text: &str,
+    submit_deadline: Option<std::time::Instant>,
+) -> Result<std::sync::mpsc::Receiver<std::io::Result<()>>, String> {
+    if expected_agent == crate::detect::Agent::GithubCopilot {
+        // Copilot ignores synthetic Enter after focus loss until it receives focus gained.
+        let focus = crate::ghostty::encode_focus(crate::ghostty::FocusEvent::Gained)
+            .map_err(|err| err.to_string())?;
+        runtime
+            .try_send_bytes(Bytes::from(focus))
+            .map_err(|err| err.to_string())?;
+    }
+    let (text, enter) = crate::app::api_helpers::encode_api_submission_parts(runtime, text);
+    #[cfg(windows)]
+    let text = if expected_agent == crate::detect::Agent::Codex {
+        let mut text = text;
+        append_codex_paste_boundary(runtime, &mut text);
+        text
+    } else {
+        text
+    };
+    runtime
+        .queue_user_input_submission(
+            Bytes::from(text),
+            Bytes::from(enter),
+            AGENT_PROMPT_SUBMIT_DELAY,
+            submit_deadline,
+        )
+        .map_err(|err| err.to_string())
 }
 
 fn agent_not_ready(id: String, target: &str) -> String {
