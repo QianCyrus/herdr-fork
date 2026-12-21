@@ -1,3 +1,23 @@
+# herdr-fork
+
+> **这是 [herdrdev/herdr](https://github.com/herdrdev/herdr) 的非官方 fork**,与原项目一样使用 Apache-2.0 许可,与 Herdr 维护者无关。分隔线以下是上游 README。
+>
+> **fork 新增的功能**
+> - **agent 前面的调度员。** 每次启动都会打开一个新的调度员(受限的 Claude Code 会话),可以直接向它提问。它能查看所有终端、启动新 agent(`spawn_agent`)并给 agent 派发任务,但没有 shell 和文件工具,自己不干活。每次派任务、每次开 agent 都需要你确认。
+> - **fork 之前的 Herdr 会话。** herdr-fork 使用独立目录(`~/.config/herdr-fork`、`~/.local/state/herdr-fork`),不会碰原来的 Herdr。首次启动时如果发现之前 Herdr(stable 或 preview)的会话,会询问是否 fork:选是就复制工作区、标签页、终端目录和 `config.toml`,左侧边栏和之前一样。副本里不会恢复 agent 对话,避免同一个对话被跑两次。
+> - **禁用自更新。** `herdr update` 会用上游版本覆盖 fork,因此已禁用;请拉取本仓库后重新编译。
+>
+> **编译安装**(需要 Rust 和 [Zig 0.16.0](https://ziglang.org/download/);调度员需要 `PATH` 上有 [Claude Code](https://claude.com/claude-code))
+> ```bash
+> git clone https://github.com/QianCyrus/herdr-fork.git && cd herdr-fork
+> ZIG=/path/to/zig cargo build --release
+> cp target/release/herdr ~/.local/bin/herdr-fork
+> herdr-fork
+> ```
+> 原来的 `herdr` 可以继续并存使用。如需关闭启动时的调度员,在 `~/.config/herdr-fork/config.toml` 的 `[session]` 下设置 `dispatcher_on_launch = false`。
+
+---
+
 # herdr
 
 

@@ -19,77 +19,91 @@ const KNOWN_TOP_LEVEL_CONFIG_KEYS: &[&str] = &[
     "worktrees",
 ];
 
+/// herdr-fork keeps its own config and state directories, so it never shares a
+/// server, socket, or session file with an upstream Herdr install.
 pub fn app_dir_name() -> &'static str {
     if cfg!(debug_assertions) {
-        "herdr-dev"
+        "herdr-fork-dev"
     } else {
-        "herdr"
+        "herdr-fork"
     }
 }
 
+/// The directory name upstream Herdr, stable and preview, uses.
+pub const UPSTREAM_APP_DIR_NAME: &str = "herdr";
+
 pub fn config_dir() -> PathBuf {
+    config_dir_named(app_dir_name())
+}
+
+/// Where an upstream Herdr install keeps its config and sessions.
+pub fn upstream_config_dir() -> PathBuf {
+    config_dir_named(UPSTREAM_APP_DIR_NAME)
+}
+
+fn config_dir_named(name: &str) -> PathBuf {
     if let Ok(dir) = std::env::var("XDG_CONFIG_HOME") {
-        return PathBuf::from(dir).join(app_dir_name());
+        return PathBuf::from(dir).join(name);
     }
-    platform_config_dir()
+    platform_config_dir(name)
 }
 
 pub fn state_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("XDG_STATE_HOME") {
         return PathBuf::from(dir).join(app_dir_name());
     }
-    platform_state_dir()
+    platform_state_dir(app_dir_name())
 }
 
 #[cfg(windows)]
-fn platform_config_dir() -> PathBuf {
+fn platform_config_dir(name: &str) -> PathBuf {
     if let Ok(dir) = std::env::var("APPDATA") {
-        return PathBuf::from(dir).join(app_dir_name());
+        return PathBuf::from(dir).join(name);
     }
     if let Ok(profile) = std::env::var("USERPROFILE") {
         return PathBuf::from(profile)
             .join("AppData")
             .join("Roaming")
-            .join(app_dir_name());
+            .join(name);
     }
     if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join(format!(".config/{}", app_dir_name()));
+        return PathBuf::from(home).join(format!(".config/{}", name));
     }
-    std::env::temp_dir().join(app_dir_name())
+    std::env::temp_dir().join(name)
 }
 
 #[cfg(not(windows))]
-fn platform_config_dir() -> PathBuf {
+fn platform_config_dir(name: &str) -> PathBuf {
     if let Ok(home) = std::env::var("HOME") {
-        PathBuf::from(home).join(format!(".config/{}", app_dir_name()))
+        PathBuf::from(home).join(format!(".config/{}", name))
     } else {
-        std::env::temp_dir().join(app_dir_name())
+        std::env::temp_dir().join(name)
     }
 }
 
 #[cfg(windows)]
-fn platform_state_dir() -> PathBuf {
+fn platform_state_dir(name: &str) -> PathBuf {
     if let Ok(dir) = std::env::var("LOCALAPPDATA") {
-        return PathBuf::from(dir).join(app_dir_name());
+        return PathBuf::from(dir).join(name);
     }
     if let Ok(profile) = std::env::var("USERPROFILE") {
         return PathBuf::from(profile)
             .join("AppData")
             .join("Local")
-            .join(app_dir_name());
+            .join(name);
     }
     if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join(format!(".local/state/{}", app_dir_name()));
+        return PathBuf::from(home).join(format!(".local/state/{}", name));
     }
-    std::env::temp_dir().join(format!("{}-state", app_dir_name()))
+    std::env::temp_dir().join(format!("{}-state", name))
 }
 
 #[cfg(not(windows))]
-fn platform_state_dir() -> PathBuf {
+fn platform_state_dir(name: &str) -> PathBuf {
     if let Ok(home) = std::env::var("HOME") {
-        PathBuf::from(home).join(format!(".local/state/{}", app_dir_name()))
+        PathBuf::from(home).join(format!(".local/state/{}", name))
     } else {
-        std::env::temp_dir().join(format!("{}-state", app_dir_name()))
+        std::env::temp_dir().join(format!("{}-state", name))
     }
 }
 

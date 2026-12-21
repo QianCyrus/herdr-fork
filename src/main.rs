@@ -25,6 +25,7 @@ mod detect;
 mod dispatch;
 mod events;
 use ghostty_vt as ghostty;
+mod fork_import;
 mod handoff_runtime;
 mod input;
 mod integration;

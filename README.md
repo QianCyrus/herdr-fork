@@ -1,3 +1,23 @@
+# herdr-fork
+
+> **This is an unofficial fork of [herdrdev/herdr](https://github.com/herdrdev/herdr)**, licensed under Apache-2.0 like the original. It is not affiliated with or endorsed by the Herdr maintainers. Everything below the line is the upstream README.
+>
+> **What the fork adds**
+> - **A dispatcher in front of your agents.** Every launch opens a fresh dispatcher (a restricted Claude Code session) you can ask questions directly. It can watch every terminal, start new agents (`spawn_agent`), and hand them prompts, but it has no shell or file tools, so it never does the work itself. Each prompt and each new agent needs your approval. See `herdr dispatch --help` and [the dispatch docs](docs/next/website/src/content/docs/dispatch.mdx).
+> - **Fork your previous Herdr session.** herdr-fork keeps its own directories (`~/.config/herdr-fork`, `~/.local/state/herdr-fork`) and never touches an upstream Herdr install. On the first launch it finds your previous Herdr (stable or preview) session and asks whether to fork it: yes copies its workspaces, tabs, and terminal directories (and `config.toml`) into herdr-fork, so the sidebar looks like before. Agent conversations are not resumed in the copy, so they never run twice.
+> - **No self-update.** `herdr update` would install upstream Herdr over the fork, so it is disabled. Update by pulling this repository and rebuilding.
+>
+> **Build and install** (needs Rust and [Zig 0.16.0](https://ziglang.org/download/); the dispatcher needs [Claude Code](https://claude.com/claude-code) on `PATH`)
+> ```bash
+> git clone https://github.com/QianCyrus/herdr-fork.git && cd herdr-fork
+> ZIG=/path/to/zig cargo build --release
+> cp target/release/herdr ~/.local/bin/herdr-fork
+> herdr-fork
+> ```
+> Your upstream `herdr` keeps working side by side. To turn the launch dispatcher off, set `dispatcher_on_launch = false` under `[session]` in `~/.config/herdr-fork/config.toml`.
+
+---
+
 # herdr
 
 

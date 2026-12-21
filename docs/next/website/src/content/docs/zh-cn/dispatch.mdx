@@ -76,7 +76,7 @@ Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、�
 
 ## 从旧版 Herdr 迁移
 
-会话记录保存在配置目录的 `session.json` 中,stable、preview 与本版本共用,因此首次启动时会自动恢复之前的工作区、标签页和终端,支持的智能体会接回原对话。如果旧版本的服务端仍在运行且不支持调度,`herdr` 会先通过热交接把它的终端交给本版本(进程不中断),再连接。
+herdr-fork 使用独立的配置和状态目录(`herdr-fork` 而不是 `herdr`),不会与上游 Herdr 共用服务端或会话文件。默认会话首次启动时,如果 herdr-fork 还没有会话、而上游 Herdr(stable 或 preview)有,`herdr` 会询问是否 fork。选是会复制工作区、标签页、布局、终端目录和标签,herdr-fork 没有 `config.toml` 时也会一并复制。智能体对话引用不会被复制,因此同一个对话不会在两处运行;fork 出来的终端以 shell 启动。上游文件只读不写。你的选择记录在 herdr-fork 配置目录的 `upstream-import.json` 中,删除它和 `session.json` 后会再次询问。
 
 ## 安全限制
 

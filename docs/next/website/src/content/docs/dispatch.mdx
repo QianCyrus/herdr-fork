@@ -76,7 +76,7 @@ The restriction is structural, not a matter of instructions: the dispatcher cann
 
 ## Moving from another Herdr
 
-Sessions live in `session.json` in the config directory, shared by stable, preview, and this build, so the first launch restores earlier workspaces, tabs, and terminals, and supported agents resume their conversations. If an older server that lacks dispatch is still running, `herdr` first live-hands its terminals to this build, keeping their processes, and then attaches.
+herdr-fork keeps its own config and state directories (`herdr-fork` instead of `herdr`), so it never shares a server or session file with upstream Herdr. On the first launch of the default session, when herdr-fork has no session yet and upstream Herdr (stable or preview) has one, `herdr` asks whether to fork it. Yes copies the workspaces, tabs, layout, terminal directories, and labels, plus `config.toml` when herdr-fork has none. Agent conversation references are left out, so no conversation runs in two places; forked terminals start as shells. The upstream files are only read. The answer is recorded in `upstream-import.json` in the herdr-fork config directory; delete it, along with `session.json`, to be asked again.
 
 ## Safety limits
 
