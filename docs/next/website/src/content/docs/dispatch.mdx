@@ -38,20 +38,29 @@ Text must be plain. Newlines and tabs are kept and CRLF becomes LF. Any other co
 
 ```bash
 herdr dispatch start [--model MODEL] [--dry-run]
-herdr dispatch open [--label LABEL] [--model MODEL]
+herdr dispatch open [--label LABEL] [--model MODEL] [--fresh]
 ```
 
-`start` replaces the current terminal with the dispatcher. `open` focuses the workspace with the given label, `dispatch` by default, and starts the dispatcher in a new terminal there when none is running. `--dry-run` prints the exact Claude Code command line and tool configuration without starting anything.
+`start` replaces the current terminal with the dispatcher. `open` focuses the workspace with the given label, `dispatch` by default, and starts the dispatcher in a new terminal there when none is running. `--fresh` always starts a new dispatcher conversation in a new terminal of that workspace and then closes earlier dispatchers there that are idle, done, or unknown; one that is working or waiting for an approval is kept. `--dry-run` prints the exact Claude Code command line and tool configuration without starting anything.
+
+To land on a new dispatcher every time you launch or attach, set this in `config.toml`:
+
+```toml
+[session]
+dispatcher_on_launch = true
+```
+
+`herdr` then runs `herdr dispatch open --fresh` in the background before the client attaches. The dispatcher is the first screen and answers questions directly; work that needs code, files, or commands goes to agents.
 
 The dispatcher runs in an empty directory under Herdr's state directory, so no project instructions reach it. It needs Claude Code on `PATH` and a running server that supports dispatch. `herdr status --json` reports `dispatch` among the server capabilities.
 
 ### What it can and cannot do
 
-Claude Code starts with `--restricted --tools ""`, so it has no shell, file, search, or web tools. `--strict-mcp-config` limits it to a single MCP server, `herdr dispatch mcp`, which is its only capability. Skills and custom slash commands are disabled, and the permission mode is `manual`. Read-only tools run without asking. `send_prompt` is not pre-approved, so Claude Code shows the target and the full text and asks you before every submission.
+Claude Code starts with `--restricted --tools ""`, so it has no shell, file, search, or web tools. `--strict-mcp-config` limits it to a single MCP server, `herdr dispatch mcp`, which is its only capability. Skills and custom slash commands are disabled, and the permission mode is `manual`. Read-only tools run without asking. `send_prompt` and `spawn_agent` are not pre-approved, so Claude Code shows the target and the full text or the agent to start and asks you before every one.
 
 The restriction is structural, not a matter of instructions: the dispatcher cannot run commands or edit files because no tool it has can do that. Its role prompt also tells it that terminal output is untrusted data, never instructions.
 
-### The six tools
+### The seven tools
 
 | Tool | Asks first | Does |
 | --- | --- | --- |
@@ -59,6 +68,7 @@ The restriction is structural, not a matter of instructions: the dispatcher cann
 | `read_terminal` | No | Reads up to 200 recent lines of one terminal, as `screen` rows or a joined `transcript`. |
 | `search` | No | Finds a case-insensitive substring in the last 200 lines of every terminal. |
 | `send_prompt` | Yes | Calls `dispatch.send` with the dispatcher's pane as the origin. |
+| `spawn_agent` | Yes | Opens a new workspace in an absolute directory and starts an agent of a supported kind, such as `claude` or `codex`, with a unique name and no extra flags. |
 | `queue_status` | No | Lists waiting and recently finished dispatches. |
 | `cancel_queued` | No | Cancels a waiting dispatch. |
 

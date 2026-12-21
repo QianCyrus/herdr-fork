@@ -401,6 +401,8 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # resume_agents_on_restore = true
 # Milliseconds between automatic agent restores; 0 starts them without spacing.
 # startup_per_agent_delay_ms = 100
+# Open a new `herdr dispatch` conversation every time herdr launches or attaches.
+# dispatcher_on_launch = false
 
 [remote]
 # Whether herdr manages the ssh config used for `herdr --remote`.
@@ -805,7 +807,10 @@ fn main() -> io::Result<()> {
 
     let saved_federation =
         client::endpoint::EndpointCatalog::load().is_ok_and(|catalog| catalog.has_enabled_ssh());
-    if let Err(err) = server::autodetect::auto_detect_launch(saved_federation) {
+    if let Err(err) = server::autodetect::auto_detect_launch(
+        saved_federation,
+        loaded_config.config.session.dispatcher_on_launch,
+    ) {
         eprintln!("herdr: {err}");
         std::process::exit(1);
     }

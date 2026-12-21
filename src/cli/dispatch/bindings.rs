@@ -79,6 +79,7 @@ cli_projection! {
 pub(crate) struct Open {
     pub(crate) label: Option<String>,
     pub(crate) model: Option<String>,
+    pub(crate) fresh: bool,
 }
 
 cli_projection! {
@@ -87,6 +88,8 @@ cli_projection! {
             .help("Label of the dispatcher workspace (default: dispatch)")),
         model => Field::new(None).input(optional_text("model", "MODEL")
             .help("Claude model for the dispatcher, for example sonnet")),
+        fresh => Field::new(false).input(Input::flag("fresh", |slot, _| { *slot = true; Ok(()) })
+            .help("Start a new dispatcher conversation and close idle earlier ones")),
     }
 }
 
@@ -224,6 +227,7 @@ mod tests {
         };
         assert_eq!(open.label.as_deref(), Some("调度台"));
         assert_eq!(open.model, None);
+        assert!(!open.fresh);
         let Ok(Operation::Log(log)) = parse_args(&["log", "--limit", "5"]) else {
             panic!("expected log");
         };

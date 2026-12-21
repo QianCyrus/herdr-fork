@@ -7,6 +7,8 @@ pub(crate) mod bindings;
 mod launch;
 mod mcp;
 
+pub(crate) use launch::spawn_fresh_on_launch;
+
 const DEFAULT_LOG_LIMIT: u32 = 50;
 
 pub(crate) fn command() -> clap::Command {

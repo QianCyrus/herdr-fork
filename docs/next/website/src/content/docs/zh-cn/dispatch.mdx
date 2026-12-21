@@ -38,20 +38,29 @@ herdr dispatch log [--limit N]
 
 ```bash
 herdr dispatch start [--model MODEL] [--dry-run]
-herdr dispatch open [--label LABEL] [--model MODEL]
+herdr dispatch open [--label LABEL] [--model MODEL] [--fresh]
 ```
 
-`start` 把当前终端替换为调度员。`open` 聚焦带有指定标签的工作区(默认 `dispatch`),如果其中没有运行调度员,就在那里新开一个终端启动它。`--dry-run` 打印完整的 Claude Code 命令行和工具配置,但不启动任何东西。
+`start` 把当前终端替换为调度员。`open` 聚焦带有指定标签的工作区(默认 `dispatch`),如果其中没有运行调度员,就在那里新开一个终端启动它。`--fresh` 总是在该工作区新开一个终端、开启一段新的调度员对话,然后关闭其中空闲、已完成或状态未知的旧调度员;正在工作或等待审批的旧调度员会保留。`--dry-run` 打印完整的 Claude Code 命令行和工具配置,但不启动任何东西。
+
+如果希望每次启动或连接 Herdr 时都进入一个新的调度员,在 `config.toml` 中设置:
+
+```toml
+[session]
+dispatcher_on_launch = true
+```
+
+此后 `herdr` 会在客户端连接前于后台运行 `herdr dispatch open --fresh`。调度员就是第一个界面,可以直接回答你的问题;需要改代码、读写文件或执行命令的工作会交给智能体。
 
 调度员在 Herdr 状态目录下的一个空目录中运行,因此不会读到任何项目的说明文件。它需要 `PATH` 上有 Claude Code,并且正在运行的服务端支持调度。`herdr status --json` 的服务端能力中会列出 `dispatch`。
 
 ### 能做什么、不能做什么
 
-Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、搜索或联网工具。`--strict-mcp-config` 把它限制为只加载一个 MCP 服务器,即 `herdr dispatch mcp`,这是它唯一的能力。技能和自定义斜杠命令被禁用,权限模式为 `manual`。只读工具无需询问即可运行。`send_prompt` 没有预先放行,所以每次提交前 Claude Code 都会展示目标和完整原文并征求你的同意。
+Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、搜索或联网工具。`--strict-mcp-config` 把它限制为只加载一个 MCP 服务器,即 `herdr dispatch mcp`,这是它唯一的能力。技能和自定义斜杠命令被禁用,权限模式为 `manual`。只读工具无需询问即可运行。`send_prompt` 和 `spawn_agent` 没有预先放行,所以每次提交或启动智能体前 Claude Code 都会展示目标和完整内容并征求你的同意。
 
 这种限制是结构性的,而不是靠提示词劝说:调度员无法执行命令或修改文件,因为它拥有的工具都做不到。它的角色说明还会告诉它,终端输出是不可信的数据,而不是指令。
 
-### 六个工具
+### 七个工具
 
 | 工具 | 是否先询问 | 作用 |
 | --- | --- | --- |
@@ -59,6 +68,7 @@ Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、�
 | `read_terminal` | 否 | 读取单个终端最近最多 200 行,形式为 `screen`(渲染行)或 `transcript`(合并折行)。 |
 | `search` | 否 | 在所有终端最近 200 行中查找不区分大小写的子串。 |
 | `send_prompt` | 是 | 以调度员所在窗格为发送方调用 `dispatch.send`。 |
+| `spawn_agent` | 是 | 在一个绝对路径目录中新开工作区,并以唯一名称启动一个受支持类型(如 `claude`、`codex`)的智能体,不带任何额外参数。 |
 | `queue_status` | 否 | 列出等待中和最近已结束的调度。 |
 | `cancel_queued` | 否 | 撤回一条等待中的调度。 |
 
