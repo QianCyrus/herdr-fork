@@ -1572,6 +1572,57 @@ fn stop_server_via_api_at(socket_path: &Path, timeout: Duration) -> Result<(), S
     )
 }
 
+/// Whether a running server lacks dispatch but can hand its live panes to a new binary.
+pub(crate) fn server_needs_dispatch_adoption(status: &crate::api::RuntimeStatus) -> bool {
+    status
+        .capabilities
+        .as_ref()
+        .is_some_and(|capabilities| capabilities.live_handoff && !capabilities.dispatch)
+}
+
+/// Hands a running server that predates dispatch to this executable, keeping
+/// its pane processes alive, and waits until the new server reports dispatch.
+#[cfg(not(windows))]
+pub(crate) fn adopt_running_server_for_dispatch(socket_path: &Path) -> Result<(), String> {
+    use crate::api::schema::{Method, ServerLiveHandoffParams};
+
+    let exe = crate::platform::launch_executable()
+        .map_err(|e| format!("cannot locate this herdr executable: {e}"))?;
+    let params = ServerLiveHandoffParams {
+        import_exe: Some(exe.display().to_string()),
+        expected_protocol: Some(crate::protocol::PROTOCOL_VERSION),
+        expected_version: Some(crate::build_info::version()),
+    };
+    send_server_update_method_at(
+        socket_path,
+        SERVER_HANDOFF_REQUEST_TIMEOUT,
+        "launch:server:live-handoff",
+        Method::ServerLiveHandoff(params),
+        "server live handoff",
+    )?;
+    let deadline = Instant::now() + SERVER_HANDOFF_CONFIRM_TIMEOUT;
+    loop {
+        let status = crate::api::read_runtime_status_at(socket_path, SERVER_STOP_RESPONSE_TIMEOUT)
+            .map_err(|e| format!("failed to read server status after handoff: {e}"))?;
+        if status.is_some_and(|status| {
+            status
+                .capabilities
+                .is_some_and(|capabilities| capabilities.dispatch)
+        }) {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err("the server did not report dispatch after the handoff".into());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn adopt_running_server_for_dispatch(_socket_path: &Path) -> Result<(), String> {
+    Err("live handoff is not available on Windows".into())
+}
+
 #[cfg(not(windows))]
 fn send_server_update_method_at(
     socket_path: &Path,
@@ -3773,6 +3824,31 @@ mod tests {
             result.is_ok(),
             "expected handoff request to succeed: {result:?}"
         );
+    }
+
+    #[test]
+    fn only_a_handoff_capable_server_without_dispatch_is_adopted() {
+        let status = |live_handoff, dispatch| crate::api::RuntimeStatus {
+            version: Some("0.9.3".to_string()),
+            protocol: Some(22),
+            capabilities: Some(crate::api::schema::ServerCapabilities {
+                live_handoff,
+                detached_server_daemon: true,
+                endpoint_protocol_generation: Some(1),
+                surface_interest: true,
+                health_check: true,
+                ssh_agent_registration: false,
+                dispatch,
+            }),
+        };
+        assert!(server_needs_dispatch_adoption(&status(true, false)));
+        assert!(!server_needs_dispatch_adoption(&status(true, true)));
+        assert!(!server_needs_dispatch_adoption(&status(false, false)));
+        assert!(!server_needs_dispatch_adoption(&crate::api::RuntimeStatus {
+            version: None,
+            protocol: None,
+            capabilities: None,
+        }));
     }
 
     #[test]

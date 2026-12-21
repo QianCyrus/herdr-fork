@@ -152,6 +152,27 @@ fn client_protocol_accepts_hello(socket_path: &Path) -> io::Result<bool> {
     }
 }
 
+/// A compatible server from an earlier Herdr, such as an upstream stable or
+/// preview build, would otherwise keep serving without dispatch. Hand its live
+/// panes to this build first; on failure, attach to it as it is.
+fn adopt_server_without_dispatch() {
+    let Ok(Some(status)) = read_server_status() else {
+        return;
+    };
+    if !crate::update::server_needs_dispatch_adoption(&status) {
+        return;
+    }
+    eprintln!(
+        "herdr: handing the running server (v{}) to this build; panes keep running...",
+        status.version.as_deref().unwrap_or("unknown")
+    );
+    if let Err(error) = crate::update::adopt_running_server_for_dispatch(&crate::api::socket_path())
+    {
+        eprintln!("herdr: live handoff failed ({error}); attaching without dispatch");
+        tracing::warn!(%error, "live handoff for dispatch failed");
+    }
+}
+
 fn validate_running_server_compatibility(saved_federation: bool) -> io::Result<()> {
     let Some(status) = read_server_status()? else {
         return Err(io::Error::other(format!(
@@ -321,6 +342,7 @@ pub fn auto_detect_launch(saved_federation: bool, dispatcher_on_launch: bool) ->
                 Ok(())
             } else {
                 validate_running_server_compatibility(false)
+                    .map(|()| adopt_server_without_dispatch())
             }
         } else {
             info!("no server running, spawning server daemon");

@@ -43,11 +43,11 @@ herdr dispatch open [--label LABEL] [--model MODEL] [--fresh]
 
 `start` は現在のターミナルをディスパッチャーに置き換えます。`open` は指定したラベル(既定は `dispatch`)のワークスペースにフォーカスし、そこでディスパッチャーが動いていなければ新しいターミナルで起動します。`--fresh` は常にそのワークスペースに新しいターミナルを開いて新しいディスパッチャーの会話を始め、その後、アイドル・完了・不明状態の古いディスパッチャーを閉じます。作業中または承認待ちのものは残します。`--dry-run` は何も起動せずに、Claude Code のコマンドラインとツール設定をそのまま出力します。
 
-起動やアタッチのたびに新しいディスパッチャーを開くには、`config.toml` に次を設定します。
+起動やアタッチのたびに新しいディスパッチャーが開きます。無効にするには `config.toml` に次を設定します。
 
 ```toml
 [session]
-dispatcher_on_launch = true
+dispatcher_on_launch = false
 ```
 
 `herdr` はクライアントの接続前にバックグラウンドで `herdr dispatch open --fresh` を実行します。

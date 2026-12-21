@@ -43,14 +43,14 @@ herdr dispatch open [--label LABEL] [--model MODEL] [--fresh]
 
 `start` replaces the current terminal with the dispatcher. `open` focuses the workspace with the given label, `dispatch` by default, and starts the dispatcher in a new terminal there when none is running. `--fresh` always starts a new dispatcher conversation in a new terminal of that workspace and then closes earlier dispatchers there that are idle, done, or unknown; one that is working or waiting for an approval is kept. `--dry-run` prints the exact Claude Code command line and tool configuration without starting anything.
 
-To land on a new dispatcher every time you launch or attach, set this in `config.toml`:
+Every launch or attach lands on a new dispatcher. To turn that off, set this in `config.toml`:
 
 ```toml
 [session]
-dispatcher_on_launch = true
+dispatcher_on_launch = false
 ```
 
-`herdr` then runs `herdr dispatch open --fresh` in the background before the client attaches. The dispatcher is the first screen and answers questions directly; work that needs code, files, or commands goes to agents.
+When it is on, `herdr` runs `herdr dispatch open --fresh` in the background before the client attaches. The dispatcher is the first screen and answers questions directly; work that needs code, files, or commands goes to agents.
 
 The dispatcher runs in an empty directory under Herdr's state directory, so no project instructions reach it. It needs Claude Code on `PATH` and a running server that supports dispatch. `herdr status --json` reports `dispatch` among the server capabilities.
 
@@ -73,6 +73,10 @@ The restriction is structural, not a matter of instructions: the dispatcher cann
 | `cancel_queued` | No | Cancels a waiting dispatch. |
 
 `herdr dispatch mcp` speaks MCP over stdio and can serve other MCP clients too. Like any Herdr CLI command, it reads `HERDR_SOCKET_PATH` and `HERDR_PANE_ID`.
+
+## Moving from another Herdr
+
+Sessions live in `session.json` in the config directory, shared by stable, preview, and this build, so the first launch restores earlier workspaces, tabs, and terminals, and supported agents resume their conversations. If an older server that lacks dispatch is still running, `herdr` first live-hands its terminals to this build, keeping their processes, and then attaches.
 
 ## Safety limits
 

@@ -272,7 +272,7 @@ pub struct SessionConfig {
     pub startup_per_agent_delay_ms: u32,
     /// Open a new dispatcher conversation each time `herdr` launches or
     /// attaches, so the first screen is a dispatcher ready for questions.
-    /// Default: false.
+    /// Default: true.
     pub dispatcher_on_launch: bool,
 }
 
@@ -281,7 +281,7 @@ impl Default for SessionConfig {
         Self {
             resume_agents_on_restore: true,
             startup_per_agent_delay_ms: 100,
-            dispatcher_on_launch: false,
+            dispatcher_on_launch: true,
         }
     }
 }

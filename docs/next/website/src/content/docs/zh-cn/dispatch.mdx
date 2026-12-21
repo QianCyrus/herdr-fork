@@ -43,14 +43,14 @@ herdr dispatch open [--label LABEL] [--model MODEL] [--fresh]
 
 `start` 把当前终端替换为调度员。`open` 聚焦带有指定标签的工作区(默认 `dispatch`),如果其中没有运行调度员,就在那里新开一个终端启动它。`--fresh` 总是在该工作区新开一个终端、开启一段新的调度员对话,然后关闭其中空闲、已完成或状态未知的旧调度员;正在工作或等待审批的旧调度员会保留。`--dry-run` 打印完整的 Claude Code 命令行和工具配置,但不启动任何东西。
 
-如果希望每次启动或连接 Herdr 时都进入一个新的调度员,在 `config.toml` 中设置:
+每次启动或连接 Herdr 时都会进入一个新的调度员。如需关闭,在 `config.toml` 中设置:
 
 ```toml
 [session]
-dispatcher_on_launch = true
+dispatcher_on_launch = false
 ```
 
-此后 `herdr` 会在客户端连接前于后台运行 `herdr dispatch open --fresh`。调度员就是第一个界面,可以直接回答你的问题;需要改代码、读写文件或执行命令的工作会交给智能体。
+开启时 `herdr` 会在客户端连接前于后台运行 `herdr dispatch open --fresh`。调度员就是第一个界面,可以直接回答你的问题;需要改代码、读写文件或执行命令的工作会交给智能体。
 
 调度员在 Herdr 状态目录下的一个空目录中运行,因此不会读到任何项目的说明文件。它需要 `PATH` 上有 Claude Code,并且正在运行的服务端支持调度。`herdr status --json` 的服务端能力中会列出 `dispatch`。
 
@@ -73,6 +73,10 @@ Claude Code 以 `--restricted --tools ""` 启动,因此没有 shell、文件、�
 | `cancel_queued` | 否 | 撤回一条等待中的调度。 |
 
 `herdr dispatch mcp` 通过 stdio 提供 MCP 服务,也可以给其他 MCP 客户端使用。和其他 Herdr 命令一样,它读取 `HERDR_SOCKET_PATH` 和 `HERDR_PANE_ID`。
+
+## 从旧版 Herdr 迁移
+
+会话记录保存在配置目录的 `session.json` 中,stable、preview 与本版本共用,因此首次启动时会自动恢复之前的工作区、标签页和终端,支持的智能体会接回原对话。如果旧版本的服务端仍在运行且不支持调度,`herdr` 会先通过热交接把它的终端交给本版本(进程不中断),再连接。
 
 ## 安全限制
 

@@ -402,7 +402,7 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Milliseconds between automatic agent restores; 0 starts them without spacing.
 # startup_per_agent_delay_ms = 100
 # Open a new `herdr dispatch` conversation every time herdr launches or attaches.
-# dispatcher_on_launch = false
+# dispatcher_on_launch = true
 
 [remote]
 # Whether herdr manages the ssh config used for `herdr --remote`.
